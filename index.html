@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工廠生產管理系統（Demo 草稿）</title>
+<style>
+:root{
+  --bg:#f4f5f7;--panel:#fff;--ink:#1d2433;--muted:#6b7385;--line:#e3e6ec;
+  --brand:#1f4e79;--brand2:#2f6fab;--ok:#1e8e5a;--warn:#c98a00;--bad:#c43d3d;--idle:#8a93a6;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+aside{background:#14263d;color:#cfd8e6;padding:18px 0;position:sticky;top:0;height:100vh}
+.logo{padding:0 20px 18px;border-bottom:1px solid #22385a;margin-bottom:10px}
+.logo b{display:block;color:#fff;font-size:18px;letter-spacing:1px}
+.logo span{font-size:12px;color:#8ea3c0}
+nav a{display:flex;align-items:center;gap:10px;padding:11px 20px;color:#cfd8e6;text-decoration:none;cursor:pointer;border-left:3px solid transparent}
+nav a:hover{background:#1b3150}
+nav a.active{background:#1f3a5f;color:#fff;border-left-color:#5ea2e8}
+.side-foot{position:absolute;bottom:16px;left:20px;right:20px;font-size:12px;color:#7f93b0}
+.side-foot button{width:100%;margin-top:8px;background:transparent;border:1px solid #33507a;color:#b8c7dc;padding:6px;border-radius:6px;cursor:pointer}
+main{padding:22px 28px 60px;min-width:0}
+header.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+header.top h1{font-size:22px;margin:0}
+header.top .now{color:var(--muted)}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h3{margin:0 0 12px;font-size:15px}
+.kpi .v{font-size:30px;font-weight:700;margin-top:4px}
+.kpi .l{color:var(--muted);font-size:13px}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:4px}
+.two{grid-template-columns:1.3fr 1fr}
+.machines{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.mc{border:1px solid var(--line);border-radius:var(--radius);padding:14px;background:#fff;position:relative}
+.mc .name{font-weight:700;font-size:15px}
+.mc .type{color:var(--muted);font-size:12px}
+.mc .job{margin-top:10px;font-size:13px;min-height:36px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.t-run{background:#e2f4ea;color:var(--ok)}.t-idle{background:#eceef2;color:#5b6478}
+.t-pm{background:#fff3d6;color:#9a6a00}.t-down{background:#fbe3e3;color:var(--bad)}
+.t-wait{background:#eceef2;color:#5b6478}.t-sch{background:#e3eefb;color:var(--brand2)}
+.t-prod{background:#e2f4ea;color:var(--ok)}.t-done{background:#dde3ea;color:#3d4a5c}.t-hold{background:#fff3d6;color:#9a6a00}
+.t-late{background:#fbe3e3;color:var(--bad)}.t-hi{background:#fbe3e3;color:var(--bad)}.t-md{background:#fff3d6;color:#9a6a00}.t-lo{background:#eceef2;color:#5b6478}
+.bar{height:8px;background:#edf0f4;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand2);border-radius:99px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfc;position:sticky;top:0}
+tr:hover td{background:#fafcff}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.toolbar .sp{flex:1}
+input,select,textarea{font:inherit;padding:7px 10px;border:1px solid #cfd5df;border-radius:7px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #bcd5f2;border-color:var(--brand2)}
+.btn{font:inherit;border:1px solid var(--brand);background:var(--brand);color:#fff;padding:7px 14px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--brand2)}
+.btn.ghost{background:#fff;color:var(--brand)}
+.btn.ghost:hover{background:#eef4fb}
+.btn.sm{padding:4px 10px;font-size:12px}
+.btn.danger{border-color:var(--bad);background:#fff;color:var(--bad)}
+.muted{color:var(--muted)}
+.right{text-align:right}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(15,25,40,.45);display:none;align-items:center;justify-content:center;z-index:50}
+.mask.show{display:flex}
+.modal{background:#fff;border-radius:12px;width:min(640px,94vw);max-height:90vh;overflow:auto;padding:22px}
+.modal h2{margin:0 0 16px;font-size:18px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+.form .full{grid-column:1/-1}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+/* gantt */
+.gantt{overflow-x:auto}
+.g-head,.g-row{display:grid;grid-template-columns:150px 1fr}
+.g-days{display:grid;border-left:1px solid var(--line)}
+.g-days div{font-size:11px;color:var(--muted);text-align:center;padding:6px 0;border-right:1px solid var(--line)}
+.g-days div.we{background:#f7f8fa}
+.g-days div.td{color:var(--brand);font-weight:700}
+.g-row{border-top:1px solid var(--line);min-height:52px}
+.g-label{padding:8px 10px;font-size:13px}
+.g-label b{display:block}
+.g-track{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(to right,var(--line) 1px,transparent 1px)}
+.g-bar{position:absolute;top:10px;height:30px;border-radius:6px;color:#fff;font-size:11px;padding:3px 6px;overflow:hidden;white-space:nowrap;cursor:pointer;line-height:1.25}
+.g-bar.late{outline:2px solid var(--bad);outline-offset:-2px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:10px}
+/* report */
+.report-grid{grid-template-columns:420px 1fr}
+.big-in{font-size:22px;padding:10px;width:100%}
+.toast{position:fixed;right:24px;bottom:24px;background:#14263d;color:#fff;padding:12px 18px;border-radius:8px;opacity:0;transition:.3s;z-index:99}
+.toast.show{opacity:1}
+/* paper work order */
+.paper{border:2px solid #222;padding:18px;font-size:14px}
+.paper h2{text-align:center;letter-spacing:6px;margin:0 0 4px}
+.paper .sub{text-align:center;font-size:12px;margin-bottom:12px}
+.paper table td,.paper table th{border:1px solid #333;padding:7px;background:#fff}
+.paper .qr{width:84px;height:84px;border:1px solid #333;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center}
+@media print{
+  body *{visibility:hidden}
+  #printArea,#printArea *{visibility:visible}
+  #printArea{position:absolute;left:0;top:0;width:100%}
+}
+@media (max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.two,.report-grid{grid-template-columns:1fr}.app{grid-template-columns:1fr}aside{position:static;height:auto}.side-foot{position:static;margin-top:12px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo"><b>生產管理系統</b><span>Production Management · Demo</span></div>
+    <nav id="nav">
+      <a data-p="dash" class="active">📊 生產總覽</a>
+      <a data-p="orders">📋 工單管理</a>
+      <a data-p="schedule">🗓️ 排程與產能</a>
+      <a data-p="machines">⚙️ 機台管理</a>
+      <a data-p="report">✍️ 現場報工</a>
+      <a data-p="history">🕘 報工紀錄</a>
+    </nav>
+    <div class="side-foot">草稿版本 v0.1<br>資料儲存在本機瀏覽器
+      <button id="resetBtn">重置示範資料</button>
+    </div>
+  </aside>
+  <main>
+    <header class="top"><h1 id="pageTitle">生產總覽</h1><div class="now" id="now"></div></header>
+    <section id="view"></section>
+  </main>
+</div>
+
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================== 資料層 ================== */
+const KEY='mes_pms_demo_v1';
+const HOURS_PER_DAY_DEFAULT=8;
+const STATUS_M={run:['運轉中','t-run','#1e8e5a'],idle:['閒置','t-idle','#8a93a6'],pm:['保養中','t-pm','#c98a00'],down:['故障停機','t-down','#c43d3d']};
+const STATUS_O={wait:['待排程','t-wait'],sch:['已排程','t-sch'],prod:['生產中','t-prod'],hold:['暫停','t-hold'],done:['已完工','t-done']};
+const PRI={1:['急件','t-hi'],2:['一般','t-md'],3:['可延後','t-lo']};
+const COLORS=['#2f6fab','#1e8e5a','#7a4fb3','#c46a1d','#0f8a8a','#b5487a','#4d6a1e','#555f99'];
+
+function dstr(d){const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
+function addDays(n){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return dstr(d)}
+function todayStr(){return dstr(new Date())}
+function uid(p){return p+Math.random().toString(36).slice(2,8)}
+
+function seed(){
+  const machines=[
+    {id:'M01',name:'CNC-01',type:'CNC車床',cap:40,status:'run',operator:'陳志明',shift:8},
+    {id:'M02',name:'CNC-02',type:'CNC車床',cap:40,status:'run',operator:'林建宏',shift:8},
+    {id:'M03',name:'CNC-03',type:'CNC車床',cap:35,status:'pm',operator:'—',shift:8},
+    {id:'M04',name:'MC-01',type:'加工中心',cap:25,status:'run',operator:'黃俊傑',shift:16},
+    {id:'M05',name:'MC-02',type:'加工中心',cap:25,status:'idle',operator:'張雅婷',shift:8},
+    {id:'M06',name:'PR-01',type:'沖床',cap:300,status:'run',operator:'王大同',shift:8},
+    {id:'M07',name:'GR-01',type:'研磨機',cap:60,status:'down',operator:'李國華',shift:8},
+  ];
+  const t=todayStr().replace(/-/g,'');
+  const o=(n,customer,part,partName,qty,proc,mid,due,pri,status,done,defect)=>({id:`WO-${t}-${String(n).padStart(3,'0')}`,customer,part,partName,qty,process:proc,machineId:mid,due:addDays(due),priority:pri,status,done,defect,createdAt:addDays(-3),note:''});
+  const orders=[
+    o(1,'甲公司','A-1032','軸心 Ø12×80',1200,'CNC車床','M01',3,1,'prod',620,8),
+    o(2,'丙公司','B-2210','法蘭盤 P60',800,'CNC車床','M01',6,2,'sch',0,0),
+    o(3,'乙公司','C-0507','襯套 S-20',2000,'CNC車床','M02',4,2,'prod',900,15),
+    o(4,'甲公司','A-1045','連接座 L45',400,'加工中心','M04',2,1,'prod',260,3),
+    o(5,'丁公司','D-3301','馬達外殼 H8',600,'加工中心','M04',8,2,'sch',0,0),
+    o(6,'丙公司','B-2215','固定片 F3',15000,'沖床','M06',5,2,'prod',7800,40),
+    o(7,'乙公司','C-0520','導桿 G-6',500,'研磨機','M07',3,1,'sch',0,0),
+    o(8,'戊公司','E-1101','螺套 M10',3000,'CNC車床',null,9,3,'wait',0,0),
+    o(9,'丁公司','D-3310','端蓋 E2',350,'加工中心',null,5,1,'wait',0,0),
+    o(10,'戊公司','E-1088','墊圈 W8',20000,'沖床',null,10,3,'wait',0,0),
+    o(11,'甲公司','A-0990','軸心 Ø10×60',900,'CNC車床','M02',-2,2,'done',900,6),
+  ];
+  const reports=[
+    {id:uid('R'),orderId:orders[0].id,machineId:'M01',operator:'陳志明',time:new Date(Date.now()-3*3600e3).toISOString(),good:320,defect:5,note:'首件檢驗 OK'},
+    {id:uid('R'),orderId:orders[0].id,machineId:'M01',operator:'陳志明',time:new Date(Date.now()-27*3600e3).toISOString(),good:300,defect:3,note:''},
+    {id:uid('R'),orderId:orders[2].id,machineId:'M02',operator:'林建宏',time:new Date(Date.now()-2*3600e3).toISOString(),good:900,defect:15,note:'刀具更換一次'},
+    {id:uid('R'),orderId:orders[5].id,machineId:'M06',operator:'王大同',time:new Date(Date.now()-1*3600e3).toISOString(),good:7800,defect:40,note:''},
+    {id:uid('R'),orderId:orders[3].id,machineId:'M04',operator:'黃俊傑',time:new Date(Date.now()-5*3600e3).toISOString(),good:260,defect:3,note:''},
+  ];
+  return {machines,orders,reports,seq:12};
+}
+let DB;
+function load(){try{const s=localStorage.getItem(KEY);DB=s?JSON.parse(s):seed()}catch(e){DB=seed()}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}}
+load();
+
+const M=id=>DB.machines.find(m=>m.id===id);
+const O=id=>DB.orders.find(o=>o.id===id);
+const types=()=>[...new Set(DB.machines.map(m=>m.type))];
+
+/* ================== 排程計算 ================== */
+function remainHours(o){const m=M(o.machineId);if(!m)return 0;return Math.max(0,o.qty-o.done)/m.cap}
+function machineQueue(mid){
+  return DB.orders.filter(o=>o.machineId===mid&&['sch','prod','hold'].includes(o.status))
+    .sort((a,b)=>(a.status==='prod'?-1:0)-(b.status==='prod'?-1:0)||a.priority-b.priority||a.due.localeCompare(b.due));
+}
+// 回傳每張工單的預計開始/完成（以工時累加，從今天開始）
+function computePlan(){
+  const plan={};
+  DB.machines.forEach(m=>{
+    const hpd=m.shift||HOURS_PER_DAY_DEFAULT;
+    let cum=0;
+    // 停機/保養：假設延後 1 天開始
+    if(m.status==='down'||m.status==='pm') cum=hpd;
+    machineQueue(m.id).forEach(o=>{
+      const h=remainHours(o);
+      const startDay=cum/hpd, endDay=(cum+h)/hpd;
+      const finish=new Date();finish.setHours(0,0,0,0);finish.setDate(finish.getDate()+Math.ceil(endDay)-1<0?0:Math.ceil(endDay)-1);
+      const finishStr=dstr(finish);
+      plan[o.id]={startDay,endDay,hours:h,finish:finishStr,late:finishStr>o.due};
+      cum+=h;
+    });
+    plan['_'+m.id]={totalHours:cum,hpd};
+  });
+  return plan;
+}
+function isLate(o,plan){
+  if(o.status==='done')return false;
+  if(o.due<todayStr())return true;
+  return plan[o.id]?plan[o.id].late:false;
+}
+function autoSchedule(){
+  let n=0;
+  DB.orders.filter(o=>o.status==='wait').sort((a,b)=>a.priority-b.priority||a.due.localeCompare(b.due)).forEach(o=>{
+    const plan=computePlan();
+    const cands=DB.machines.filter(m=>m.type===o.process&&m.status!=='down');
+    if(!cands.length)return;
+    cands.sort((a,b)=>(plan['_'+a.id].totalHours/plan['_'+a.id].hpd)-(plan['_'+b.id].totalHours/plan['_'+b.id].hpd));
+    o.machineId=cands[0].id;o.status='sch';n++;
+  });
+  save();return n;
+}
+
+/* ================== UI 工具 ================== */
+const $=s=>document.querySelector(s);
+const view=$('#view');
+function tag(arr){return `<span class="tag ${arr[1]}">${arr[0]}</span>`}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+function openModal(html){$('#modal').innerHTML=html;$('#mask').classList.add('show')}
+function closeModal(){$('#mask').classList.remove('show')}
+$('#mask').addEventListener('click',e=>{if(e.target.id==='mask')closeModal()});
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function pct(o){return o.qty?Math.min(100,Math.round(o.done/o.qty*100)):0}
+function fmt(n){return Number(n).toLocaleString('zh-TW')}
+function tick(){const d=new Date();$('#now').textContent=d.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+' '+d.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}
+tick();setInterval(tick,30000);
+
+/* ================== 頁面 ================== */
+const PAGES={dash:'生產總覽',orders:'工單管理',schedule:'排程與產能',machines:'機台管理',report:'現場報工',history:'報工紀錄'};
+let current='dash';
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>go(a.dataset.p));
+function go(p){current=p;document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.p===p));$('#pageTitle').textContent=PAGES[p];render()}
+function render(){({dash:rDash,orders:rOrders,schedule:rSchedule,machines:rMachines,report:rReport,history:rHistory})[current]()}
+
+/* ---------- 生產總覽 ---------- */
+function rDash(){
+  const plan=computePlan(),td=todayStr();
+  const active=DB.orders.filter(o=>o.status!=='done');
+  const prod=DB.orders.filter(o=>o.status==='prod');
+  const late=active.filter(o=>isLate(o,plan));
+  const running=DB.machines.filter(m=>m.status==='run').length;
+  const todayRep=DB.reports.filter(r=>r.time.slice(0,10)===td||dstr(r.time)===td);
+  const good=todayRep.reduce((s,r)=>s+r.good,0),bad=todayRep.reduce((s,r)=>s+r.defect,0);
+  const yieldR=good+bad?((good/(good+bad))*100).toFixed(1):'—';
+  view.innerHTML=`
+  <div class="grid kpis">
+    <div class="card kpi"><div class="l">進行中工單</div><div class="v">${active.length}</div><div class="s">生產中 ${prod.length}・待排程 ${DB.orders.filter(o=>o.status==='wait').length}</div></div>
+    <div class="card kpi"><div class="l">機台運轉</div><div class="v">${running}<span style="font-size:16px;color:var(--muted)"> / ${DB.machines.length}</span></div><div class="s">稼動率 ${Math.round(running/DB.machines.length*100)}%</div></div>
+    <div class="card kpi"><div class="l">今日良品數</div><div class="v">${fmt(good)}</div><div class="s">不良 ${fmt(bad)}・良率 ${yieldR}%</div></div>
+    <div class="card kpi"><div class="l">延遲風險工單</div><div class="v" style="color:${late.length?'var(--bad)':'var(--ok)'}">${late.length}</div><div class="s">依目前排程預估超過交期</div></div>
+  </div>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h3>機台即時狀態</h3><div class="grid machines">${DB.machines.map(m=>{
+      const q=machineQueue(m.id),cur=q[0],st=STATUS_M[m.status];
+      return `<div class="mc"><div style="display:flex;justify-content:space-between;align-items:start"><div><div class="name">${m.name}</div><div class="type">${m.type}・${m.cap}/hr</div></div>${tag(st)}</div>
+      <div class="job">${cur?`<span class="mono">${cur.id.slice(-3)}</span> ${esc(cur.partName)}<div class="bar" style="margin-top:6px"><i style="width:${pct(cur)}%;background:${st[2]}"></i></div><div class="muted" style="font-size:12px;margin-top:3px">${fmt(cur.done)} / ${fmt(cur.qty)}（${pct(cur)}%）・排隊 ${q.length-1} 張</div>`:'<span class="muted">無排程工單</span>'}</div>
+      <div class="muted" style="font-size:12px">👤 ${esc(m.operator)}</div></div>`}).join('')}</div></div>
+    <div class="card"><h3>⚠️ 交期警示</h3>${late.length?`<table><tr><th>工單</th><th>品名</th><th>交期</th><th>預計完成</th></tr>${late.map(o=>`<tr><td class="mono">${o.id.slice(-3)}</td><td>${esc(o.partName)}<div class="muted" style="font-size:12px">${esc(o.customer)}</div></td><td>${o.due}</td><td style="color:var(--bad)">${plan[o.id]?plan[o.id].finish:'未排程'}</td></tr>`).join('')}</table>`:'<p class="muted">目前沒有延遲風險 👍</p>'}
+      <h3 style="margin-top:20px">未來 7 天機台負荷</h3>${loadBars(plan,7)}
+    </div>
+  </div>`;
+}
+function loadBars(plan,days){
+  return DB.machines.map(m=>{
+    const p=plan['_'+m.id],avail=p.hpd*days,use=Math.min(p.totalHours,avail*1.5),r=Math.round(p.totalHours/avail*100);
+    const c=r>100?'var(--bad)':r>80?'var(--warn)':'var(--brand2)';
+    return `<div style="display:grid;grid-template-columns:70px 1fr 54px;gap:10px;align-items:center;margin-bottom:8px"><span>${m.name}</span><div class="bar"><i style="width:${Math.min(100,r)}%;background:${c}"></i></div><span class="right" style="color:${c};font-weight:600">${r}%</span></div>`}).join('')+
+    `<div class="muted" style="font-size:12px">負荷 = 剩餘排程工時 ÷ (每日班別工時 × ${days} 天)</div>`;
+}
+
+/* ---------- 工單管理 ---------- */
+let oFilter={q:'',status:'',process:''};
+function rOrders(){
+  const plan=computePlan();
+  const list=DB.orders.filter(o=>(!oFilter.status||o.status===oFilter.status)&&(!oFilter.process||o.process===oFilter.process)&&(!oFilter.q||(o.id+o.customer+o.part+o.partName).toLowerCase().includes(oFilter.q.toLowerCase())))
+    .sort((a,b)=>(a.status==='done')-(b.status==='done')||a.priority-b.priority||a.due.localeCompare(b.due));
+  view.innerHTML=`
+  <div class="toolbar">
+    <input id="fq" placeholder="搜尋工單號 / 客戶 / 料號 / 品名" style="width:260px" value="${esc(oFilter.q)}">
+    <select id="fs"><option value="">全部狀態</option>${Object.entries(STATUS_O).map(([k,v])=>`<option value="${k}" ${oFilter.status===k?'selected':''}>${v[0]}</option>`).join('')}</select>
+    <select id="fp"><option value="">全部製程</option>${types().map(t=>`<option ${oFilter.process===t?'selected':''}>${t}</option>`).join('')}</select>
+    <div class="sp"></div>
+    <button class="btn" onclick="editOrder()">＋ 新增工單</button>
+  </div>
+  <div class="card" style="padding:0;overflow:auto">
+  <table><tr><th>工單號</th><th>客戶</th><th>料號 / 品名</th><th class="right">數量</th><th>製程 / 機台</th><th>交期</th><th>優先</th><th>進度</th><th>狀態</th><th></th></tr>
+  ${list.map(o=>{const late=isLate(o,plan);return `<tr>
+    <td class="mono">${o.id}</td><td>${esc(o.customer)}</td>
+    <td><span class="mono">${esc(o.part)}</span><div>${esc(o.partName)}</div></td>
+    <td class="right">${fmt(o.qty)}</td>
+    <td>${esc(o.process)}<div class="muted">${o.machineId?M(o.machineId)?.name:'—'}</div></td>
+    <td>${o.due}${late?'<div>'+tag(['延遲風險','t-late'])+'</div>':''}</td>
+    <td>${tag(PRI[o.priority])}</td>
+    <td style="min-width:120px"><div class="bar"><i style="width:${pct(o)}%"></i></div><div class="muted" style="font-size:12px">${fmt(o.done)} / ${fmt(o.qty)}</div></td>
+    <td>${tag(STATUS_O[o.status])}</td>
+    <td style="white-space:nowrap"><button class="btn ghost sm" onclick="editOrder('${o.id}')">編輯</button> <button class="btn ghost sm" onclick="printOrder('${o.id}')">列印</button></td>
+  </tr>`}).join('')||'<tr><td colspan="10" class="muted" style="text-align:center;padding:30px">沒有符合條件的工單</td></tr>'}
+  </table></div>`;
+  $('#fq').oninput=e=>{oFilter.q=e.target.value;const pos=e.target.selectionStart;rOrders();const f=$('#fq');f.focus();f.setSelectionRange(pos,pos)};
+  $('#fs').onchange=e=>{oFilter.status=e.target.value;rOrders()};
+  $('#fp').onchange=e=>{oFilter.process=e.target.value;rOrders()};
+}
+function editOrder(id){
+  const o=id?O(id):{id:'',customer:'',part:'',partName:'',qty:100,process:types()[0],machineId:'',due:addDays(7),priority:2,status:'wait',done:0,defect:0,note:''};
+  const mopts=p=>`<option value="">（未指定，待排程）</option>`+DB.machines.filter(m=>m.type===p).map(m=>`<option value="${m.id}" ${o.machineId===m.id?'selected':''}>${m.name}（${STATUS_M[m.status][0]}）</option>`).join('');
+  openModal(`<h2>${id?'編輯工單 '+id:'新增工單'}</h2>
+  <div class="form">
+    <label>客戶<input id="e_c" value="${esc(o.customer)}"></label>
+    <label>交期<input id="e_d" type="date" value="${o.due}"></label>
+    <label>料號<input id="e_p" value="${esc(o.part)}"></label>
+    <label>品名 / 規格<input id="e_n" value="${esc(o.partName)}"></label>
+    <label>生產數量<input id="e_q" type="number" min="1" value="${o.qty}"></label>
+    <label>優先等級<select id="e_pr">${Object.entries(PRI).map(([k,v])=>`<option value="${k}" ${o.priority==k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+    <label>製程<select id="e_pc">${types().map(t=>`<option ${o.process===t?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label>指定機台<select id="e_m">${mopts(o.process)}</select></label>
+    ${id?`<label>狀態<select id="e_s">${Object.entries(STATUS_O).map(([k,v])=>`<option value="${k}" ${o.status===k?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>已完成數量<input id="e_done" type="number" value="${o.done}"></label>`:''}
+    <label class="full">備註<textarea id="e_note" rows="2">${esc(o.note)}</textarea></label>
+  </div>
+  <div class="actions">${id?`<button class="btn danger" style="margin-right:auto" onclick="delOrder('${id}')">刪除</button>`:''}<button class="btn ghost" onclick="closeModal()">取消</button><button class="btn" id="e_save">儲存</button></div>`);
+  $('#e_pc').onchange=e=>{$('#e_m').innerHTML=mopts(e.target.value)};
+  $('#e_save').onclick=()=>{
+    const v={customer:$('#e_c').value.trim(),due:$('#e_d').value,part:$('#e_p').value.trim(),partName:$('#e_n').value.trim(),qty:+$('#e_q').value,priority:+$('#e_pr').value,process:$('#e_pc').value,machineId:$('#e_m').value||null,note:$('#e_note').value};
+    if(!v.customer||!v.partName||!v.qty||!v.due){toast('請填寫客戶、品名、數量與交期');return}
+    if(id){Object.assign(o,v,{status:$('#e_s').value,done:+$('#e_done').value});if(!o.machineId&&['sch','prod'].includes(o.status))o.status='wait';if(o.machineId&&o.status==='wait')o.status='sch'}
+    else{const t=todayStr().replace(/-/g,'');DB.orders.push({...v,id:`WO-${t}-${String(DB.seq++).padStart(3,'0')}`,status:v.machineId?'sch':'wait',done:0,defect:0,createdAt:todayStr()})}
+    save();closeModal();toast(id?'工單已更新':'工單已建立');render();
+  };
+}
+function delOrder(id){if(!confirm('確定刪除工單 '+id+'？'))return;DB.orders=DB.orders.filter(o=>o.id!==id);save();closeModal();toast('已刪除');render()}
+function printOrder(id){
+  const o=O(id),m=M(o.machineId),plan=computePlan();
+  openModal(`<div id="printArea"><div class="paper">
+    <h2>生 產 工 單</h2><div class="sub">示範工廠 ・ 列印時間 ${new Date().toLocaleString('zh-TW')}</div>
+    <div style="display:flex;gap:14px;align-items:start">
+    <table style="flex:1">
+      <tr><th>工單號</th><td class="mono">${o.id}</td><th>客戶</th><td>${esc(o.customer)}</td></tr>
+      <tr><th>料號</th><td>${esc(o.part)}</td><th>品名</th><td>${esc(o.partName)}</td></tr>
+      <tr><th>數量</th><td>${fmt(o.qty)}</td><th>交期</th><td>${o.due}</td></tr>
+      <tr><th>製程</th><td>${esc(o.process)}</td><th>機台</th><td>${m?m.name:'未指定'}</td></tr>
+      <tr><th>優先</th><td>${PRI[o.priority][0]}</td><th>預計完成</th><td>${plan[o.id]?plan[o.id].finish:'—'}</td></tr>
+    </table><div class="qr">QR Code<br>(掃碼報工)<br>${o.id.slice(-3)}</div></div>
+    <table style="margin-top:12px"><tr><th>日期</th><th>班別</th><th>作業員</th><th>良品數</th><th>不良數</th><th>簽名</th></tr>${'<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(5)}</table>
+    <div style="margin-top:8px">備註：${esc(o.note)||''}</div>
+  </div></div>
+  <div class="actions"><button class="btn ghost" onclick="closeModal()">關閉</button><button class="btn" onclick="window.print()">🖨️ 列印</button></div>`);
+}
+
+/* ---------- 排程與產能 ---------- */
+const GDAYS=14;
+function rSchedule(){
+  const plan=computePlan();
+  const waitN=DB.orders.filter(o=>o.status==='wait').length;
+  const days=[...Array(GDAYS)].map((_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i);return d});
+  const colorOf={};DB.orders.forEach((o,i)=>colorOf[o.id]=COLORS[i%COLORS.length]);
+  view.innerHTML=`
+  <div class="toolbar"><span class="muted">待排程工單 <b style="color:var(--ink)">${waitN}</b> 張</span><div class="sp"></div>
+    <button class="btn" onclick="doAuto()" ${waitN?'':'disabled style="opacity:.5"'}>⚡ 自動排程</button></div>
+  <div class="card"><h3>機台排程甘特圖（未來 ${GDAYS} 天）</h3>
+  <div class="gantt"><div style="min-width:900px">
+    <div class="g-head"><div></div><div class="g-days" style="grid-template-columns:repeat(${GDAYS},1fr)">${days.map((d,i)=>`<div class="${[0,6].includes(d.getDay())?'we':''} ${i===0?'td':''}">${d.getMonth()+1}/${d.getDate()}<br>${'日一二三四五六'[d.getDay()]}</div>`).join('')}</div></div>
+    ${DB.machines.map(m=>{const q=machineQueue(m.id);return `<div class="g-row"><div class="g-label"><b>${m.name}</b><span class="muted" style="font-size:12px">${m.type}・${m.shift}h/日</span> ${m.status!=='run'&&m.status!=='idle'?tag(STATUS_M[m.status]):''}</div>
+      <div class="g-track" style="background-size:calc(100%/${GDAYS}) 100%">${(m.status==='down'||m.status==='pm')?`<div class="g-bar" style="left:0;width:${100/GDAYS}%;background:repeating-linear-gradient(45deg,#d9dde4,#d9dde4 6px,#eceef2 6px,#eceef2 12px);color:#555">${STATUS_M[m.status][0]}</div>`:''}
+      ${q.map(o=>{const p=plan[o.id];if(p.startDay>=GDAYS)return'';const l=p.startDay/GDAYS*100,w=Math.max(0.6,Math.min(GDAYS,p.endDay)-p.startDay)/GDAYS*100;
+        return `<div class="g-bar ${p.late?'late':''}" style="left:${l}%;width:${w}%;background:${colorOf[o.id]}" title="${o.id} ${o.partName}\n剩餘 ${fmt(o.qty-o.done)} 件・${p.hours.toFixed(1)} 小時\n預計完成 ${p.finish}・交期 ${o.due}" onclick="editOrder('${o.id}')">${o.id.slice(-3)} ${esc(o.partName)}<br>${p.hours.toFixed(1)}h・交 ${o.due.slice(5)}</div>`}).join('')}</div></div>`}).join('')}
+  </div></div>
+  <div class="legend"><span>▮ 色塊：工單（點擊可編輯）</span><span style="color:var(--bad)">▢ 紅框：預計超過交期</span><span>▨ 斜紋：保養／故障預估停機</span></div>
+  </div>
+  <div class="grid two" style="margin-top:16px">
+    <div class="card"><h3>產能負荷（未來 7 天）</h3>${loadBars(plan,7)}</div>
+    <div class="card"><h3>製程別產能摘要</h3><table><tr><th>製程</th><th class="right">機台數</th><th class="right">日產能</th><th class="right">未完工量</th><th class="right">需要天數</th></tr>
+    ${types().map(t=>{const ms=DB.machines.filter(m=>m.type===t&&m.status!=='down');const cap=ms.reduce((s,m)=>s+m.cap*m.shift,0);const rem=DB.orders.filter(o=>o.process===t&&o.status!=='done').reduce((s,o)=>s+o.qty-o.done,0);
+      return `<tr><td>${t}</td><td class="right">${ms.length}</td><td class="right">${fmt(cap)}</td><td class="right">${fmt(rem)}</td><td class="right">${cap?(rem/cap).toFixed(1):'—'}</td></tr>`}).join('')}</table>
+    <div class="muted" style="font-size:12px;margin-top:8px">日產能 = Σ(每小時產能 × 班別工時)，不含故障機台</div></div>
+  </div>`;
+}
+function doAuto(){const n=autoSchedule();toast(`已自動排入 ${n} 張工單`);render()}
+
+/* ---------- 機台管理 ---------- */
+function rMachines(){
+  view.innerHTML=`<div class="toolbar"><div class="sp"></div><button class="btn" onclick="editMachine()">＋ 新增機台</button></div>
+  <div class="card" style="padding:0;overflow:auto"><table><tr><th>編號</th><th>機台名稱</th><th>類型</th><th class="right">每小時產能</th><th class="right">班別工時</th><th class="right">日產能</th><th>負責人</th><th>狀態</th><th>排程工單</th><th></th></tr>
+  ${DB.machines.map(m=>`<tr><td class="mono">${m.id}</td><td><b>${m.name}</b></td><td>${m.type}</td><td class="right">${fmt(m.cap)}</td><td class="right">${m.shift} h</td><td class="right">${fmt(m.cap*m.shift)}</td><td>${esc(m.operator)}</td>
+  <td><select onchange="setMStatus('${m.id}',this.value)">${Object.entries(STATUS_M).map(([k,v])=>`<option value="${k}" ${m.status===k?'selected':''}>${v[0]}</option>`).join('')}</select></td>
+  <td>${machineQueue(m.id).length} 張</td><td><button class="btn ghost sm" onclick="editMachine('${m.id}')">編輯</button></td></tr>`).join('')}</table></div>`;
+}
+function setMStatus(id,s){M(id).status=s;save();toast(`${M(id).name} → ${STATUS_M[s][0]}`)}
+function editMachine(id){
+  const m=id?M(id):{id:'M'+String(DB.machines.length+1).padStart(2,'0'),name:'',type:types()[0],cap:30,status:'idle',operator:'',shift:8};
+  openModal(`<h2>${id?'編輯機台':'新增機台'}</h2><div class="form">
+    <label>機台名稱<input id="m_n" value="${esc(m.name)}"></label>
+    <label>類型（可輸入新類型）<input id="m_t" list="tlist" value="${esc(m.type)}"><datalist id="tlist">${types().map(t=>`<option>${t}</option>`).join('')}</datalist></label>
+    <label>每小時產能（件）<input id="m_c" type="number" value="${m.cap}"></label>
+    <label>班別工時 / 日<select id="m_s">${[8,12,16,24].map(h=>`<option ${m.shift==h?'selected':''}>${h}</option>`).join('')}</select></label>
+    <label class="full">負責人<input id="m_o" value="${esc(m.operator)}"></label></div>
+    <div class="actions">${id?`<button class="btn danger" style="margin-right:auto" onclick="delMachine('${id}')">刪除</button>`:''}<button class="btn ghost" onclick="closeModal()">取消</button><button class="btn" id="m_save">儲存</button></div>`);
+  $('#m_save').onclick=()=>{const v={name:$('#m_n').value.trim(),type:$('#m_t').value.trim(),cap:+$('#m_c').value,shift:+$('#m_s').value,operator:$('#m_o').value.trim()||'—'};
+    if(!v.name||!v.type||!v.cap){toast('請填寫名稱、類型、產能');return}
+    if(id)Object.assign(m,v);else DB.machines.push({...m,...v});save();closeModal();toast('機台已儲存');render()};
+}
+function delMachine(id){if(machineQueue(id).length){toast('此機台仍有排程工單，請先移轉');return}if(!confirm('確定刪除？'))return;DB.machines=DB.machines.filter(m=>m.id!==id);save();closeModal();render()}
+
+/* ---------- 現場報工 ---------- */
+function rReport(){
+  const active=DB.machines.filter(m=>machineQueue(m.id).length);
+  view.innerHTML=`<div class="grid report-grid">
+  <div class="card"><h3>報工登錄（取代紙本報工單）</h3>
+    <div class="form" style="grid-template-columns:1fr">
+      <label>機台<select id="r_m" class="big-in" style="font-size:16px">${active.map(m=>`<option value="${m.id}">${m.name}（${m.type}）</option>`).join('')}</select></label>
+      <label>工單<select id="r_o" class="big-in" style="font-size:16px"></select></label>
+      <div id="r_info" class="muted"></div>
+      <label>作業員<input id="r_op" class="big-in" style="font-size:16px"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <label>良品數<input id="r_g" type="number" min="0" class="big-in" placeholder="0"></label>
+        <label>不良數<input id="r_d" type="number" min="0" class="big-in" placeholder="0"></label>
+      </div>
+      <label>備註（異常、換刀、停機原因…）<textarea id="r_n" rows="2"></textarea></label>
+      <button class="btn" style="padding:12px;font-size:16px" id="r_sub">送出報工</button>
+    </div></div>
+  <div class="card"><h3>今日報工</h3><div id="r_today"></div></div></div>`;
+  const fillO=()=>{const mid=$('#r_m').value,q=machineQueue(mid);$('#r_o').innerHTML=q.map(o=>`<option value="${o.id}">${o.id.slice(-3)}｜${esc(o.partName)}（${fmt(o.done)}/${fmt(o.qty)}）</option>`).join('');$('#r_op').value=M(mid)?.operator||'';info()};
+  const info=()=>{const o=O($('#r_o').value);$('#r_info').innerHTML=o?`客戶 ${esc(o.customer)}・交期 ${o.due}・剩餘 <b style="color:var(--ink)">${fmt(o.qty-o.done)}</b> 件<div class="bar" style="margin-top:6px"><i style="width:${pct(o)}%"></i></div>`:''};
+  if(active.length){$('#r_m').onchange=fillO;$('#r_o').onchange=info;fillO()}
+  $('#r_sub').onclick=()=>{
+    const o=O($('#r_o').value),g=+$('#r_g').value||0,d=+$('#r_d').value||0;
+    if(!o){toast('請選擇工單');return}if(!g&&!d){toast('請輸入數量');return}
+    DB.reports.unshift({id:uid('R'),orderId:o.id,machineId:o.machineId,operator:$('#r_op').value||'—',time:new Date().toISOString(),good:g,defect:d,note:$('#r_n').value});
+    o.done+=g;o.defect+=d;
+    if(o.done>=o.qty){o.status='done';toast(`🎉 ${o.id} 已完工！`)}else{o.status='prod';toast('報工完成')}
+    const m=M(o.machineId);if(m&&m.status==='idle')m.status='run';
+    save();rReport();
+  };
+  const td=todayStr(),rs=DB.reports.filter(r=>dstr(r.time)===td);
+  $('#r_today').innerHTML=rs.length?repTable(rs):'<p class="muted">今天尚無報工</p>';
+}
+function repTable(rs){return `<table><tr><th>時間</th><th>機台</th><th>工單 / 品名</th><th>作業員</th><th class="right">良品</th><th class="right">不良</th><th>備註</th></tr>${rs.map(r=>{const o=O(r.orderId);return `<tr><td>${new Date(r.time).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</td><td>${M(r.machineId)?.name||'—'}</td><td><span class="mono">${r.orderId.slice(-3)}</span> ${o?esc(o.partName):''}</td><td>${esc(r.operator)}</td><td class="right">${fmt(r.good)}</td><td class="right" style="color:${r.defect?'var(--bad)':''}">${fmt(r.defect)}</td><td class="muted">${esc(r.note)}</td></tr>`}).join('')}</table>`}
+
+/* ---------- 報工紀錄 ---------- */
+function rHistory(){
+  view.innerHTML=`<div class="toolbar"><select id="h_m"><option value="">全部機台</option>${DB.machines.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select><div class="sp"></div><button class="btn ghost" onclick="exportCSV()">⬇ 匯出 CSV</button></div><div class="card" style="padding:0;overflow:auto" id="h_t"></div>`;
+  const f=()=>{const mid=$('#h_m').value;const rs=DB.reports.filter(r=>!mid||r.machineId===mid).sort((a,b)=>b.time.localeCompare(a.time));$('#h_t').innerHTML=rs.length?repTable(rs):'<p class="muted" style="padding:20px">無紀錄</p>'};
+  $('#h_m').onchange=f;f();
+}
+function exportCSV(){
+  const rows=[['時間','機台','工單號','品名','作業員','良品','不良','備註']].concat(DB.reports.map(r=>[new Date(r.time).toLocaleString('zh-TW'),M(r.machineId)?.name||'',r.orderId,O(r.orderId)?.partName||'',r.operator,r.good,r.defect,r.note]));
+  const csv='﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='報工紀錄_'+todayStr()+'.csv';a.click();
+}
+
+$('#resetBtn').onclick=()=>{if(confirm('重置為示範資料？目前資料將被清除。')){DB=seed();save();toast('已重置');render()}};
+render();
+</script>
+</body>
+</html>
